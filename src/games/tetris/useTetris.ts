@@ -85,6 +85,8 @@ export function useTetris({ onGameOver, onLineClear }: UseTetrisProps = {}) {
   holdPieceRef.current = holdPiece;
 
   const lastDropTimeRef = useRef<number>(0);
+  const lockDelayRef = useRef<number | null>(null);
+  const lockResetsRef = useRef<number>(0);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
 
   // Helper to draw from 7-bag pool
@@ -111,6 +113,8 @@ export function useTetris({ onGameOver, onLineClear }: UseTetrisProps = {}) {
 
   // Lock current piece into board and trigger line clear / next piece spawn
   const lockPiece = useCallback((pieceToLock: Piece) => {
+    lockDelayRef.current = null;
+    lockResetsRef.current = 0;
     const updatedBoard = mergePieceIntoBoard(boardRef.current, pieceToLock);
     soundService.playHardDrop();
     vibrationService.tap();
@@ -191,6 +195,10 @@ export function useTetris({ onGameOver, onLineClear }: UseTetrisProps = {}) {
 
     if (!checkCollision(boardRef.current, piece.shape, newPos)) {
       setCurrentPiece({ ...piece, position: newPos });
+      if (lockDelayRef.current !== null && lockResetsRef.current < 15) {
+        lockDelayRef.current = performance.now();
+        lockResetsRef.current += 1;
+      }
       soundService.playPop(300);
       vibrationService.tap();
     }
@@ -203,6 +211,10 @@ export function useTetris({ onGameOver, onLineClear }: UseTetrisProps = {}) {
 
     if (!checkCollision(boardRef.current, piece.shape, newPos)) {
       setCurrentPiece({ ...piece, position: newPos });
+      if (lockDelayRef.current !== null && lockResetsRef.current < 15) {
+        lockDelayRef.current = performance.now();
+        lockResetsRef.current += 1;
+      }
       soundService.playPop(300);
       vibrationService.tap();
     }
@@ -213,6 +225,10 @@ export function useTetris({ onGameOver, onLineClear }: UseTetrisProps = {}) {
     const rotated = rotatePiece(boardRef.current, currentPieceRef.current, 'cw');
     if (rotated) {
       setCurrentPiece(rotated);
+      if (lockDelayRef.current !== null && lockResetsRef.current < 15) {
+        lockDelayRef.current = performance.now();
+        lockResetsRef.current += 1;
+      }
       soundService.playPop(450);
       vibrationService.tap();
     }
@@ -223,6 +239,10 @@ export function useTetris({ onGameOver, onLineClear }: UseTetrisProps = {}) {
     const rotated = rotatePiece(boardRef.current, currentPieceRef.current, 'ccw');
     if (rotated) {
       setCurrentPiece(rotated);
+      if (lockDelayRef.current !== null && lockResetsRef.current < 15) {
+        lockDelayRef.current = performance.now();
+        lockResetsRef.current += 1;
+      }
       soundService.playPop(420);
       vibrationService.tap();
     }
@@ -329,6 +349,8 @@ export function useTetris({ onGameOver, onLineClear }: UseTetrisProps = {}) {
     });
 
     setGameStatus('playing');
+    lockDelayRef.current = null;
+    lockResetsRef.current = 0;
     lastDropTimeRef.current = performance.now();
     soundService.playPop(500);
   }, []);
@@ -344,20 +366,26 @@ export function useTetris({ onGameOver, onLineClear }: UseTetrisProps = {}) {
         lastDropTimeRef.current = now;
       }
 
-      const dropInterval = calculateDropInterval(statsRef.current.level);
+      if (currentPieceRef.current && gameStatusRef.current === 'playing') {
+        const piece = currentPieceRef.current;
+        const nextPos = { x: piece.position.x, y: piece.position.y + 1 };
+        const isGrounded = checkCollision(boardRef.current, piece.shape, nextPos);
 
-      if (now - lastDropTimeRef.current >= dropInterval) {
-        if (currentPieceRef.current && gameStatusRef.current === 'playing') {
-          const piece = currentPieceRef.current;
-          const nextPos = { x: piece.position.x, y: piece.position.y + 1 };
-
-          if (!checkCollision(boardRef.current, piece.shape, nextPos)) {
-            setCurrentPiece({ ...piece, position: nextPos });
-          } else {
+        if (isGrounded) {
+          if (lockDelayRef.current === null) {
+            lockDelayRef.current = now;
+          } else if (now - lockDelayRef.current >= 500) {
             lockPiece(piece);
+            lastDropTimeRef.current = now;
+          }
+        } else {
+          lockDelayRef.current = null;
+          const dropInterval = calculateDropInterval(statsRef.current.level);
+          if (now - lastDropTimeRef.current >= dropInterval) {
+            setCurrentPiece({ ...piece, position: nextPos });
+            lastDropTimeRef.current = now;
           }
         }
-        lastDropTimeRef.current = now;
       }
 
       animId = requestAnimationFrame(tick);

@@ -68,7 +68,7 @@ export const GameShell: React.FC<GameShellProps> = ({
   return (
     <div
       className={`relative w-full rounded-3xl bg-slate-900 border border-slate-800 shadow-2xl transition-all duration-300 overflow-hidden flex flex-col ${
-        isFullscreen ? 'fixed inset-2 z-50 rounded-2xl bg-slate-950 border-slate-700' : 'max-w-4xl mx-auto'
+        isFullscreen ? 'fixed inset-0 sm:inset-2 z-50 rounded-none sm:rounded-2xl bg-slate-950 border-slate-700' : 'max-w-4xl mx-auto'
       }`}
     >
       {/* 1. Shell Arcade Header */}
@@ -172,7 +172,7 @@ export const GameShell: React.FC<GameShellProps> = ({
             <button
               onClick={toggleFullscreen}
               aria-label={isFullscreen ? 'Salir de pantalla completa' : 'Pantalla completa'}
-              className="hidden sm:block p-1.5 sm:p-2 rounded-xl text-slate-300 hover:text-white bg-slate-800 hover:bg-slate-700 transition-colors cursor-pointer border border-slate-700/60"
+              className="p-1.5 sm:p-2 rounded-xl text-slate-300 hover:text-white bg-slate-800 hover:bg-slate-700 transition-colors cursor-pointer border border-slate-700/60"
             >
               {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
             </button>
