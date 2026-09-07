@@ -89,6 +89,33 @@ export function usePong({ onGameOver }: UsePongProps = {}) {
   const aiNoiseRef = useRef<number>(0);
   const lastNoiseUpdateRef = useRef<number>(0);
 
+  // Continuous movement directions for touch/virtual controls
+  const p1MoveDirRef = useRef<'up' | 'down' | null>(null);
+  const p2MoveDirRef = useRef<'up' | 'down' | null>(null);
+
+  const setP1MoveDirection = useCallback((dir: 'up' | 'down' | null) => {
+    p1MoveDirRef.current = dir;
+  }, []);
+
+  const setP2MoveDirection = useCallback((dir: 'up' | 'down' | null) => {
+    p2MoveDirRef.current = dir;
+  }, []);
+
+  // Discrete delta move helpers (exact same step up & down)
+  const moveP1By = useCallback((deltaY: number) => {
+    setP1((prev) => ({
+      ...prev,
+      y: Math.max(0, Math.min(COURT_HEIGHT - PADDLE_HEIGHT, prev.y + deltaY)),
+    }));
+  }, []);
+
+  const moveP2By = useCallback((deltaY: number) => {
+    setP2((prev) => ({
+      ...prev,
+      y: Math.max(0, Math.min(COURT_HEIGHT - PADDLE_HEIGHT, prev.y + deltaY)),
+    }));
+  }, []);
+
   // Serve ball after score or at start
   const serveBall = useCallback((serveTowards: 'left' | 'right') => {
     const freshBall = createInitialBall(serveTowards);
@@ -105,6 +132,9 @@ export function usePong({ onGameOver }: UsePongProps = {}) {
     setCurrentRally(0);
     setMaxRally(0);
     setTimeSpent(0);
+    p1MoveDirRef.current = null;
+    p2MoveDirRef.current = null;
+    keysPressed.current = {};
 
     const initialP1 = createPaddle('left');
     const initialP2 = createPaddle('right');
@@ -155,24 +185,44 @@ export function usePong({ onGameOver }: UsePongProps = {}) {
         lastNoiseUpdateRef.current = now;
       }
 
-      // Continuous keyboard movement for Player 1
+      // Continuous movement for Player 1 (Keyboard or Virtual Controls)
       let newP1Y = p1Ref.current.y;
-      if (keysPressed.current['ArrowUp'] || keysPressed.current['w'] || keysPressed.current['W']) {
+      const isP1Up =
+        Boolean(keysPressed.current['ArrowUp'] ||
+        keysPressed.current['w'] ||
+        keysPressed.current['W'] ||
+        p1MoveDirRef.current === 'up');
+      const isP1Down =
+        Boolean(keysPressed.current['ArrowDown'] ||
+        keysPressed.current['s'] ||
+        keysPressed.current['S'] ||
+        p1MoveDirRef.current === 'down');
+
+      if (isP1Up && !isP1Down) {
         newP1Y = Math.max(0, newP1Y - PADDLE_SPEED * dt);
-      }
-      if (keysPressed.current['ArrowDown'] || keysPressed.current['s'] || keysPressed.current['S']) {
+      } else if (isP1Down && !isP1Up) {
         newP1Y = Math.min(COURT_HEIGHT - PADDLE_HEIGHT, newP1Y + PADDLE_SPEED * dt);
       }
       const updatedP1 = { ...p1Ref.current, y: newP1Y };
 
-      // Continuous keyboard movement for Player 2 (in PvP mode)
+      // Continuous movement for Player 2 (in PvP mode)
       let updatedP2 = { ...p2Ref.current };
       if (modeRef.current === 'pvp') {
         let newP2Y = updatedP2.y;
-        if (keysPressed.current['i'] || keysPressed.current['I'] || keysPressed.current['8']) {
+        const isP2Up =
+          Boolean(keysPressed.current['i'] ||
+          keysPressed.current['I'] ||
+          keysPressed.current['8'] ||
+          p2MoveDirRef.current === 'up');
+        const isP2Down =
+          Boolean(keysPressed.current['k'] ||
+          keysPressed.current['K'] ||
+          keysPressed.current['2'] ||
+          p2MoveDirRef.current === 'down');
+
+        if (isP2Up && !isP2Down) {
           newP2Y = Math.max(0, newP2Y - PADDLE_SPEED * dt);
-        }
-        if (keysPressed.current['k'] || keysPressed.current['K'] || keysPressed.current['2']) {
+        } else if (isP2Down && !isP2Up) {
           newP2Y = Math.min(COURT_HEIGHT - PADDLE_HEIGHT, newP2Y + PADDLE_SPEED * dt);
         }
         updatedP2.y = newP2Y;
@@ -306,11 +356,19 @@ export function usePong({ onGameOver }: UsePongProps = {}) {
       keysPressed.current[e.key] = false;
     };
 
+    const handleWindowBlur = () => {
+      keysPressed.current = {};
+      p1MoveDirRef.current = null;
+      p2MoveDirRef.current = null;
+    };
+
     window.addEventListener('keydown', handleKeyDown);
     window.addEventListener('keyup', handleKeyUp);
+    window.addEventListener('blur', handleWindowBlur);
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('keyup', handleKeyUp);
+      window.removeEventListener('blur', handleWindowBlur);
     };
   }, [togglePause, serveBall]);
 
@@ -346,6 +404,10 @@ export function usePong({ onGameOver }: UsePongProps = {}) {
     togglePause,
     setP1TargetY,
     setP2TargetY,
+    moveP1By,
+    moveP2By,
+    setP1MoveDirection,
+    setP2MoveDirection,
     handleTouchMove,
   };
 }

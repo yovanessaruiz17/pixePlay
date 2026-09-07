@@ -114,6 +114,10 @@ export const PongGame: React.FC<PongGameProps> = ({ game }) => {
     startNewGame,
     togglePause,
     setP1TargetY,
+    moveP1By,
+    moveP2By,
+    setP1MoveDirection,
+    setP2MoveDirection,
     handleTouchMove,
   } = usePong({
     onGameOver: handleGameOver,
@@ -127,6 +131,45 @@ export const PongGame: React.FC<PongGameProps> = ({ game }) => {
     const rect = courtRef.current.getBoundingClientRect();
     const normalizedY = (e.clientY - rect.top) / rect.height;
     setP1TargetY(normalizedY);
+  };
+
+  // Virtual buttons pointer event handlers (100% symmetric speed up & down)
+  const handleP1UpPointerDown = (e: React.PointerEvent) => {
+    e.preventDefault();
+    if (gameStatus !== 'playing') return;
+    moveP1By(-45);
+    setP1MoveDirection('up');
+  };
+
+  const handleP1DownPointerDown = (e: React.PointerEvent) => {
+    e.preventDefault();
+    if (gameStatus !== 'playing') return;
+    moveP1By(45);
+    setP1MoveDirection('down');
+  };
+
+  const handleP1PointerUp = (e: React.PointerEvent) => {
+    e.preventDefault();
+    setP1MoveDirection(null);
+  };
+
+  const handleP2UpPointerDown = (e: React.PointerEvent) => {
+    e.preventDefault();
+    if (gameStatus !== 'playing') return;
+    moveP2By(-45);
+    setP2MoveDirection('up');
+  };
+
+  const handleP2DownPointerDown = (e: React.PointerEvent) => {
+    e.preventDefault();
+    if (gameStatus !== 'playing') return;
+    moveP2By(45);
+    setP2MoveDirection('down');
+  };
+
+  const handleP2PointerUp = (e: React.PointerEvent) => {
+    e.preventDefault();
+    setP2MoveDirection(null);
   };
 
   return (
@@ -354,35 +397,91 @@ export const PongGame: React.FC<PongGameProps> = ({ game }) => {
         </div>
 
         {/* Mobile Virtual Controls */}
-        <div className="w-full max-w-2xl mt-4 flex items-center justify-between px-4 sm:hidden">
-          <div className="flex items-center gap-2">
-            <button
-              id="pong-btn-up"
-              onClick={() => setP1TargetY(Math.max(0, (p1.y - 60) / COURT_HEIGHT))}
-              disabled={gameStatus !== 'playing'}
-              className="w-14 h-14 rounded-2xl bg-slate-900 border border-slate-800 active:bg-slate-800 flex items-center justify-center text-cyan-400 shadow-lg"
-              aria-label="Subir pala"
-            >
-              <ArrowUp className="w-7 h-7" />
-            </button>
-            <button
-              id="pong-btn-down"
-              onClick={() => setP1TargetY(Math.min(1, (p1.y + 60) / COURT_HEIGHT))}
-              disabled={gameStatus !== 'playing'}
-              className="w-14 h-14 rounded-2xl bg-slate-900 border border-slate-800 active:bg-slate-800 flex items-center justify-center text-cyan-400 shadow-lg"
-              aria-label="Bajar pala"
-            >
-              <ArrowDown className="w-7 h-7" />
-            </button>
+        <div className="w-full max-w-2xl mt-4 flex items-center justify-between px-2 sm:hidden select-none">
+          {/* Player 1 Controls (Cyan) */}
+          <div className="flex flex-col items-start gap-1">
+            <span className="text-[10px] font-bold text-cyan-400 font-mono tracking-wider">
+              {mode === 'pvp' ? 'JUGADOR 1 (AZUL)' : 'CONTROLES'}
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                id="pong-btn-up"
+                onPointerDown={handleP1UpPointerDown}
+                onPointerUp={handleP1PointerUp}
+                onPointerLeave={handleP1PointerUp}
+                onPointerCancel={handleP1PointerUp}
+                disabled={gameStatus !== 'playing'}
+                className="w-14 h-14 rounded-2xl bg-slate-900 border border-slate-800 active:bg-cyan-950/40 active:border-cyan-500/50 flex flex-col items-center justify-center text-cyan-400 shadow-lg disabled:opacity-40 disabled:pointer-events-none touch-manipulation select-none transition-transform active:scale-95"
+                aria-label="Subir pala jugador 1"
+              >
+                <ArrowUp className="w-6 h-6" />
+                <span className="text-[9px] font-bold">SUBIR</span>
+              </button>
+              <button
+                id="pong-btn-down"
+                onPointerDown={handleP1DownPointerDown}
+                onPointerUp={handleP1PointerUp}
+                onPointerLeave={handleP1PointerUp}
+                onPointerCancel={handleP1PointerUp}
+                disabled={gameStatus !== 'playing'}
+                className="w-14 h-14 rounded-2xl bg-slate-900 border border-slate-800 active:bg-cyan-950/40 active:border-cyan-500/50 flex flex-col items-center justify-center text-cyan-400 shadow-lg disabled:opacity-40 disabled:pointer-events-none touch-manipulation select-none transition-transform active:scale-95"
+                aria-label="Bajar pala jugador 1"
+              >
+                <ArrowDown className="w-6 h-6" />
+                <span className="text-[9px] font-bold">BAJAR</span>
+              </button>
+            </div>
           </div>
-          <span className="text-[11px] text-slate-400 font-mono">
-            O desliza el dedo en la cancha
-          </span>
+
+          {/* Center hint or Player 2 controls */}
+          {mode === 'pvp' ? (
+            /* Player 2 Controls (Rose) */
+            <div className="flex flex-col items-end gap-1">
+              <span className="text-[10px] font-bold text-rose-400 font-mono tracking-wider">
+                JUGADOR 2 (ROSA)
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  id="pong-p2-btn-up"
+                  onPointerDown={handleP2UpPointerDown}
+                  onPointerUp={handleP2PointerUp}
+                  onPointerLeave={handleP2PointerUp}
+                  onPointerCancel={handleP2PointerUp}
+                  disabled={gameStatus !== 'playing'}
+                  className="w-14 h-14 rounded-2xl bg-slate-900 border border-slate-800 active:bg-rose-950/40 active:border-rose-500/50 flex flex-col items-center justify-center text-rose-400 shadow-lg disabled:opacity-40 disabled:pointer-events-none touch-manipulation select-none transition-transform active:scale-95"
+                  aria-label="Subir pala jugador 2"
+                >
+                  <ArrowUp className="w-6 h-6" />
+                  <span className="text-[9px] font-bold">SUBIR</span>
+                </button>
+                <button
+                  id="pong-p2-btn-down"
+                  onPointerDown={handleP2DownPointerDown}
+                  onPointerUp={handleP2PointerUp}
+                  onPointerLeave={handleP2PointerUp}
+                  onPointerCancel={handleP2PointerUp}
+                  disabled={gameStatus !== 'playing'}
+                  className="w-14 h-14 rounded-2xl bg-slate-900 border border-slate-800 active:bg-rose-950/40 active:border-rose-500/50 flex flex-col items-center justify-center text-rose-400 shadow-lg disabled:opacity-40 disabled:pointer-events-none touch-manipulation select-none transition-transform active:scale-95"
+                  aria-label="Bajar pala jugador 2"
+                >
+                  <ArrowDown className="w-6 h-6" />
+                  <span className="text-[9px] font-bold">BAJAR</span>
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="text-right max-w-[140px]">
+              <span className="text-[11px] text-slate-400 font-mono block leading-tight">
+                Mantén pulsado o desliza el dedo en la cancha
+              </span>
+            </div>
+          )}
         </div>
 
         {/* Keyboard hint footer */}
         <div className="mt-3 hidden sm:flex items-center gap-4 text-[11px] text-slate-500 font-mono">
-          <span>W / S o ↑ ↓: Mover Pala</span>
+          <span>W / S o ↑ ↓: Mover Pala J1</span>
+          {mode === 'pvp' && <span>I / K: Mover Pala J2</span>}
           <span>Ratón: Control Preciso</span>
           <span>P / Esc: Pausar</span>
         </div>
